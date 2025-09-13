@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Smart Campus Assistant — HTML Demo</title>
+  <style>
+    :root{
+      --bg:#f6f7fb; --card:#fff; --accent:#0b5cff; --muted:#6b7280;
+      --bot-bg:#eef2ff; --user-bg:var(--accent); --shadow: 0 8px 20px rgba(15,15,15,0.06);
+    }
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial}
+    body{margin:0;background:var(--bg);padding:20px}
+    .container{max-width:1100px;margin:0 auto;display:flex;gap:20px;align-items:flex-start}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+    h1{font-size:20px;margin:0}
+    .subtitle{color:var(--muted);font-size:13px}
+    .left,.right{background:var(--card);border-radius:12px;padding:14px;box-shadow:var(--shadow)}
+    .left{flex:1;display:flex;flex-direction:column;height:76vh;min-width:520px}
+    .right{width:320px}
+    .chat{flex:1;overflow:auto;padding:12px;border-radius:8px;background:#fbfcff}
+    .controls{display:flex;gap:10px;margin-top:12px}
+    .input{flex:1;padding:10px;border-radius:10px;border:1px solid #e6e8f0;outline:none;font-size:14px}
+    .button{background:var(--accent);color:#fff;padding:10px 14px;border-radius:10px;border:none;cursor:pointer}
+    .chip{padding:6px 10px;border-radius:999px;border:1px solid #e6e8f0;background:#fff;cursor:pointer;font-size:13px}
+    .chips{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+    .message{margin:8px 0;display:flex;align-items:flex-end;gap:10px}
+    .bubble{max-width:78%;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.3}
+    .bubble.bot{background:var(--bot-bg);color:#0b2545;border-top-left-radius:6px}
+    .bubble.user{background:var(--user-bg);color:#fff;margin-left:auto;border-top-right-radius:6px}
+    .meta{font-size:11px;color:var(--muted);margin-top:6px}
+    .panel-section{margin-bottom:12px}
+    .list-item{padding:8px;border-radius:8px;border:1px solid #f0f2f7;margin-bottom:8px;background:#fff}
+    .small{font-size:13px;color:var(--muted)}
+    .search{display:flex;gap:8px;margin-bottom:8px}
+    pre{white-space:pre-wrap;background:#0b1220;color:#f6f7fb;padding:8px;border-radius:8px;font-size:13px}
+    footer{margin-top:8px;font-size:12px;color:var(--muted)}
+    @media (max-width:900px){
+      .container{flex-direction:column}
+      .left{min-width:unset;height:60vh}
+      .right{width:100%}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Smart Campus Assistant</h1>
+      <div class="subtitle">HTML-only demo — schedules, facilities, dining, library</div>
+    </div>
+    <div class="small">Open in VS Code • Single-file app</div>
+  </header>
+
+  <div class="container">
+    <main class="left" aria-live="polite">
+      <div class="chat" id="chat" role="log" aria-label="Chat messages"></div>
+
+      <div class="controls" style="align-items:center">
+        <input id="input" class="input" placeholder="Ask about schedules, facilities, dining, library..." aria-label="Message input" />
+        <button id="sendBtn" class="button">Send</button>
+      </div>
+
+      <div class="chips" aria-hidden="false">
+        <button class="chip" data-q="library services">Library services</button>
+        <button class="chip" data-q="dining hours">Dining hours</button>
+        <button class="chip" data-q="find facilities">Find facilities</button>
+        <button class="chip" data-q="today's schedules">Today's schedules</button>
+        <button class="chip" data-q="how to register for courses">How to register</button>
+      </div>
+
+      <footer>
+        Tip: press Enter to send • This demo runs locally with embedded campus data.
+      </footer>
+    </main>
+
+    <aside class="right" aria-label="Utility panel">
+      <div class="panel-section">
+        <h3 style="margin:0 0 8px 0">Quick Search</h3>
+        <div class="search">
+          <input id="quickQ" class="input" placeholder="Search facilities or dining..." />
+          <button id="quickBtn" class="button">Search</button>
+        </div>
+        <div id="quickResults" class="small"></div>
+      </div>
+
+      <div class="panel-section">
+        <h4 style="margin:0 0 8px 0">Data preview</h4>
+        <div id="dataPreview" class="small"></div>
+      </div>
+
+      <div class="panel-section">
+        <h4 style="margin:0 0 8px 0">Design notes</h4>
+        <ul class="small" style="padding-left:18px;margin:0">
+          <li>Conversational-first UI</li>
+          <li>Quick action chips</li>
+          <li>Keyboard-first (Enter to send)</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    /************************************************************************
+     * Smart Campus Assistant — Single-file HTML demo
+     * - Local sample campus database (arrays)
+     * - Rule-based routing + simple natural-language checks
+     * - Optional placeholder for integrating an LLM (see commented block)
+     ************************************************************************/
+
+    // ---------- Sample campus data (edit to match your campus) ----------
+    const FACILITIES = [
+      { id:1, name:'Main Lecture Hall', type:'lecture', building:'Block A', floor:'1', hours:'08:00-18:00', notes:'Projector, PA system' },
+      { id:2, name:'Engineering Lab 2', type:'lab', building:'Block C', floor:'B2', hours:'09:00-21:00', notes:'Card access required' },
+      { id:3, name:'Gymnasium', type:'sports', building:'Sports Complex', floor:'G', hours:'06:00-22:00', notes:'Open to students & staff' },
+    ];
+
+    const DINING = [
+      { id:1, name:'Campus Cafe', location:'Student Center', hours:'07:00-20:00', menu:'Coffee, sandwiches, salads' },
+      { id:2, name:'North Mess', location:'Hostel 3', hours:'06:00-22:00', menu:'Buffet (veg & non-veg)' },
+    ];
+
+    const LIBRARY = [
+      { id:1, service:'Borrowing', details:'Standard borrowing: 2-week loan for students' },
+      { id:2, service:'Study Rooms', details:'Reserve online or at circulation desk' },
+      { id:3, service:'Interlibrary Loan', details:'Request from the library portal' },
+    ];
+
+    const SCHEDULES = [
+      { id:1, entity_type:'event', title:'Orientation Talk', location:'Auditorium', start:'2025-09-01T10:00:00', end:'2025-09-01T12:00:00', details:'Welcome session for new students' },
+      { id:2, entity_type:'class', title:'CS101 — Intro to Programming', location:'Block B, Rm 204', start:'2025-09-15T09:00:00', end:'2025-09-15T10:30:00', details:'Weekly lecture' },
+      { id:3, entity_type:'exam', title:'Math 201 Midterm', location:'Block A, Rm 101', start:'2025-10-03T14:00:00', end:'2025-10-03T16:00:00', details:'Bring student ID' },
+    ];
+
+    // ---------- DOM references ----------
+    const chatEl = document.getElementById('chat');
+    const inputEl = document.getElementById('input');
+    const sendBtn = document.getElementById('sendBtn');
+    const quickQ = document.getElementById('quickQ');
+    const quickBtn = document.getElementById('quickBtn');
+    const quickResults = document.getElementById('quickResults');
+    const dataPreview = document.getElementById('dataPreview');
+
+    // initialize UI with a bot greeting
+    addBotMessage("Hi — I'm your Smart Campus Assistant. Ask me about schedules, facilities, dining, or library services. Try: \"Library services\" or \"Dining hours\"");
+    renderDataPreview();
+
+    // ---------- helpers ----------
+    function addBotMessage(text){
+      appendMessage('bot', text);
+    }
+    function addUserMessage(text){
+      appendMessage('user', text);
+    }
+    function appendMessage(from, text){
+      const wrapper = document.createElement('div');
+      wrapper.className = 'message';
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble ' + (from === 'user' ? 'user' : 'bot');
+      bubble.textContent = text;
+      wrapper.appendChild(bubble);
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      const now = new Date();
+      meta.textContent = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+      wrapper.appendChild(meta);
+      chatEl.appendChild(wrapper);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function renderDataPreview(){
+      // small preview of the local DB so users know what's available
+      dataPreview.innerHTML = `
+        <strong>Facilities</strong> — ${FACILITIES.length} items<br/>
+        <strong>Dining</strong> — ${DINING.length} items<br/>
+        <strong>Library</strong> — ${LIBRARY.length} services<br/>
+        <strong>Schedules</strong> — ${SCHEDULES.length} entries
+      `;
+    }
+
+    // ---------- simple intent routing & NLU-ish checks ----------
+    function handleMessage(message){
+      const msg = (message || '').toLowerCase().trim();
+      if (!msg) { addBotMessage("Please type a question."); return; }
+
+      // direct matches
+      if (msg.includes('library') || msg.includes('study room') || msg.includes('borrow')) {
+        const reply = LIBRARY.map(s => `${s.service}: ${s.details}`).join(' \n');
+        addBotMessage(reply);
+        return;
+      }
+
+      if (msg.includes('dining') || msg.includes('caf') || msg.includes('mess') || msg.includes('menu') || msg.includes('food')) {
+        const reply = DINING.map(d => `${d.name} (${d.location}) — ${d.hours} — ${d.menu}`).join(' \n');
+        addBotMessage(reply);
+        return;
+      }
+
+      if (msg.includes('facility') || msg.includes('facilities') || msg.includes('room') || msg.includes('lab') || msg.includes('gym')) {
+        const q = msg.replace(/(find|search|show|for)/g,'').trim();
+        const rows = FACILITIES.filter(f => JSON.stringify(f).toLowerCase().includes(q) || (q === '' && true));
+        if (rows.length){
+          const reply = rows.map(r => `${r.name} — ${r.building} ${r.floor} — ${r.hours} — ${r.notes}`).join(' \n');
+          addBotMessage(reply);
+        } else {
+          addBotMessage("No matching facilities found.");
+        }
+        return;
+      }
+
+      // schedules: "today", "tomorrow", date detection
+      if (msg.includes('schedule') || msg.includes('schedules') || msg.includes("today") || msg.includes("tomorrow") || msg.includes("event")){
+        let from = new Date(1970,0,1);
+        let to = new Date(2100,0,1);
+        const now = new Date();
+        if (msg.includes('today')) {
+          from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          to = new Date(from); to.setDate(to.getDate()+1);
+        } else if (msg.includes('tomorrow')) {
+          from = new Date(now.getFullYear(), now.getMonth(), now.getDate()+1);
+          to = new Date(from); to.setDate(to.getDate()+1);
+        } else {
+          // try simple date pattern YYYY-MM-DD
+          const m = msg.match(/\d{4}-\d{2}-\d{2}/);
+          if (m) {
+            from = new Date(m[0]); to = new Date(m[0]); to.setDate(to.getDate()+1);
+          }
+        }
+
+        const events = SCHEDULES.filter(s => {
+          const st = new Date(s.start);
+          return st >= from && st < to;
+        });
+
+        if (events.length){
+          const reply = events.map(e => `${e.title} (${e.entity_type}) — ${formatDateRange(e.start,e.end)} — ${e.location}`).join(' \n');
+          addBotMessage(reply);
+        } else {
+          addBotMessage("No schedules found for that date/range.");
+        }
+        return;
+      }
+
+      // administrative procedures (simple canned answers)
+      if (msg.includes('register') || msg.includes('registration') || msg.includes('enroll')){
+        addBotMessage("Course registration is done through the student portal. Typically: 1) Log in to student portal → 2) Choose 'Course Registration' → 3) Add courses & submit. Contact Registrar for exceptions.");
+        return;
+      }
+
+      if (msg.includes('how') && msg.includes('apply') && msg.includes('leave')) {
+        addBotMessage("To apply for leave: submit a leave form on the admin portal, attach supporting documents, and notify your course instructor. Exact steps vary — check the admin's procedures page.");
+        return;
+      }
+
+      // short web-like search: check all data for a matching substring
+      const allText = JSON.stringify({FACILITIES, DINING, LIBRARY, SCHEDULES}).toLowerCase();
+      if (allText.includes(msg)) {
+        // find relevant snippets
+        const facilityMatches = FACILITIES.filter(f => JSON.stringify(f).toLowerCase().includes(msg));
+        const diningMatches = DINING.filter(d => JSON.stringify(d).toLowerCase().includes(msg));
+        const libMatches = LIBRARY.filter(l => JSON.stringify(l).toLowerCase().includes(msg));
+        const schedMatches = SCHEDULES.filter(s => JSON.stringify(s).toLowerCase().includes(msg));
+
+        let pieces = [];
+        if (facilityMatches.length) pieces.push("Facilities: " + facilityMatches.map(x=>x.name).slice(0,5).join(', '));
+        if (diningMatches.length) pieces.push("Dining: " + diningMatches.map(x=>x.name).slice(0,5).join(', '));
+        if (libMatches.length) pieces.push("Library services: " + libMatches.map(x=>x.service).slice(0,5).join(', '));
+        if (schedMatches.length) pieces.push("Schedules: " + schedMatches.map(x=>x.title).slice(0,5).join(', '));
+        addBotMessage(pieces.join(' — '));
+        return;
+      }
+
+      // fallback: suggest phrasing and show help
+      addBotMessage("Sorry — I couldn't find a direct answer. Try asking 'Library services', 'Dining hours', 'Find facilities', or 'Today's schedules'.");
+    }
+
+    function formatDateRange(s,e){
+      const st = new Date(s);
+      const et = new Date(e);
+      const opts = {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'};
+      return `${st.toLocaleString([],opts)} — ${et.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`;
+    }
+
+    // ---------- event wiring ----------
+    sendBtn.addEventListener('click', ()=>{
+      const text = inputEl.value.trim();
+      if(!text) return;
+      addUserMessage(text);
+      inputEl.value = '';
+      handleMessage(text);
+    });
+
+    inputEl.addEventListener('keydown', (e)=>{
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendBtn.click();
+      }
+    });
+
+    // quick search panel
+    quickBtn.addEventListener('click', ()=>{
+      const q = quickQ.value.trim().toLowerCase();
+      if (!q) {
+        quickResults.textContent = 'Type a search term (e.g., "lab", "cafe", "study").';
+        return;
+      }
+      const fac = FACILITIES.filter(f => JSON.stringify(f).toLowerCase().includes(q));
+      const din = DINING.filter(d => JSON.stringify(d).toLowerCase().includes(q));
+      const lines = [];
+      if (fac.length) lines.push('Facilities — ' + fac.map(f=>`${f.name} (${f.building})`).join('; '));
+      if (din.length) lines.push('Dining — ' + din.map(d=>`${d.name} (${d.location})`).join('; '));
+      quickResults.textContent = lines.join(' | ') || 'No results.';
+    });
+
+    // chips populate input
+    document.querySelectorAll('.chip').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        inputEl.value = btn.dataset.q;
+        inputEl.focus();
+      });
+    });
+
+    // expose sample data in right panel
+    (function showSampleData(){
+      const out = [];
+      out.push('<strong>Facilities sample:</strong>');
+      FACILITIES.forEach(f => out.push(`<div class="list-item"><strong>${escapeHTML(f.name)}</strong><div class="small">${escapeHTML(f.building)} ${escapeHTML(f.floor)} • ${escapeHTML(f.hours)}</div></div>`));
+      out.push('<strong>Dining sample:</strong>');
+      DINING.forEach(d => out.push(`<div class="list-item"><strong>${escapeHTML(d.name)}</strong><div class="small">${escapeHTML(d.location)} • ${escapeHTML(d.hours)}</div></div>`));
+      document.getElementById('dataPreview').innerHTML = out.join('');
+    })();
+
+    function escapeHTML(s){ return String(s).replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+
+  </script>
+</body>
+</html>
